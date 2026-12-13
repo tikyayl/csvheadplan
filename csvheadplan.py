@@ -8,12 +8,15 @@ import sys
 from pathlib import Path
 
 
-def read_header(path: Path) -> list[str]:
+DELIMITERS = {"comma": ",", "semicolon": ";", "tab": "\t"}
+
+
+def read_header(path: Path, delimiter: str = ",") -> list[str]:
     try:
         # TextIO can decode ahead into the body. Defer UTF-8 validation to
         # the fields actually consumed by the CSV reader.
         with path.open(encoding="utf-8-sig", errors="surrogateescape", newline="") as stream:
-            header = next(csv.reader(stream, strict=True), [])
+            header = next(csv.reader(stream, delimiter=delimiter, strict=True), [])
         if not header:
             raise ValueError("missing CSV header")
         for position, name in enumerate(header, start=1):
@@ -87,13 +90,20 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("expected", type=Path, help="CSV in the importer's expected order")
     parser.add_argument("incoming", type=Path, help="CSV whose columns will be selected")
+    for side in ("expected", "incoming"):
+        parser.add_argument(
+            f"--{side}-delimiter", choices=DELIMITERS, default="comma",
+            help=f"field separator in the {side} file (default: comma)",
+        )
     parser.add_argument(
         "--pair", action="append", type=parse_pair, default=[], metavar="EXPECTED=INCOMING",
         help="match two equally named columns by their 1-based positions (repeatable)",
     )
     args = parser.parse_args()
     try:
-        result = plan_columns(read_header(args.expected), read_header(args.incoming), args.pair)
+        expected = read_header(args.expected, DELIMITERS[args.expected_delimiter])
+        incoming = read_header(args.incoming, DELIMITERS[args.incoming_delimiter])
+        result = plan_columns(expected, incoming, args.pair)
     except ValueError as error:
         parser.exit(2, f"{parser.prog}: {error}\n")
     print(json.dumps(result))

@@ -74,6 +74,36 @@ class CsvHeadPlanTests(unittest.TestCase):
         self.incoming.write_bytes(b'cost,id\n"')
         self.assertEqual(self.report(0), {"status": "ok", "columns": [2, 1]})
 
+    def test_delimiter_option_changes_only_its_own_file(self):
+        for name, separator in [("comma", ","), ("semicolon", ";"), ("tab", "\t")]:
+            for option in ["--expected-delimiter", "--incoming-delimiter"]:
+                with self.subTest(name=name, option=option):
+                    if option == "--expected-delimiter":
+                        self.headers(f"id{separator}unit", "unit,id")
+                    else:
+                        self.headers("id,unit", f"unit{separator}id")
+                    self.assertEqual(self.report(0, option, name), {
+                        "status": "ok", "columns": [2, 1],
+                    })
+
+    def test_mixed_delimiters_with_quoted_name_bom_and_pair(self):
+        self.headers('amount;"net;\tprice";amount\r\n', '\ufeff"net;\tprice"\tamount\tamount\r\n')
+        report = self.report(
+            0, "--expected-delimiter", "semicolon", "--incoming-delimiter", "tab",
+            "--pair", "1=3",
+        )
+        self.assertEqual(report, {"status": "ok", "columns": [3, 1, 2]})
+
+    def test_semicolon_in_single_column_name_with_default_delimiter(self):
+        self.headers("street;unit\n", "street;unit\n")
+        self.assertEqual(self.report(0), {"status": "ok", "columns": [1]})
+
+    def test_unknown_delimiter_is_an_input_error(self):
+        self.headers("id", "id")
+        for option in ["--expected-delimiter", "--incoming-delimiter"]:
+            with self.subTest(option=option):
+                self.assert_input_error(option, "pipe")
+
     def test_mismatch_reports_counts_for_missing_extra_and_repeated_names(self):
         self.headers("id,net,net,tax", "id,net,fee,fee")
         report = self.report(1)
