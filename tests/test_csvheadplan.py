@@ -45,6 +45,7 @@ class CsvHeadPlanTests(unittest.TestCase):
         self.assertEqual(result.stdout, "")
         self.assertTrue(result.stderr.strip())
         self.assertNotIn("Traceback (most recent call last)", result.stderr)
+        return result.stderr
 
     def test_plan_applied_to_data_restores_expected_order(self):
         fields = ("order", "cost", "unit")
@@ -159,7 +160,9 @@ class CsvHeadPlanTests(unittest.TestCase):
 
     def test_missing_file_is_an_input_error(self):
         self.expected.write_bytes(b"id\n")
-        self.assert_input_error()
+        message = self.assert_input_error()
+        self.assertIn(str(self.incoming), message)
+        self.assertEqual(message.count(self.incoming.name), 1)
 
     def test_invalid_first_record_is_an_input_error(self):
         self.expected.write_bytes(b"id\n")

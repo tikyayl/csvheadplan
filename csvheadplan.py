@@ -30,7 +30,8 @@ def read_header(path: Path, delimiter: str = ",") -> list[str]:
                 raise ValueError(f"invalid UTF-8 in column name at position {position}") from None
         return header
     except (OSError, csv.Error, ValueError) as error:
-        raise ValueError(f"{path}: {error}") from None
+        message = error.strerror if isinstance(error, OSError) and error.strerror else str(error)
+        raise ValueError(f"{path}: {message}") from None
 
 
 def parse_pair(value: str) -> tuple[int, int]:
